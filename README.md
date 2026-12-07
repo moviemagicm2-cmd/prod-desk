@@ -25,7 +25,7 @@ Prod Desk is a free film production desk that runs on your own computer. Write t
 | **Casting / Crew / Locations / Gear** | Tables you can fill in and edit |
 | **Schedule** | Plan shoot days |
 | **Call sheets** | Ready-to-print call sheets for each day |
-| **Export** | Fountain, Word, CSV, PDF (print) and the full project file |
+| **Export** | Script as Fountain, Word (.docx / .doc) or plain text; script, shot list, breakdown and call sheets as PDF (print); the full project file |
 
 ---
 
