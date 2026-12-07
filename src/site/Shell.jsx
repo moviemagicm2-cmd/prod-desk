@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react';
 
+// Where the site lives: '' when served at the top of a domain (npm start),
+// '/prod-desk' on GitHub Pages. Set at build time by vite.config.js (BASE_PATH).
+const BASE = import.meta.env.BASE_URL.replace(/\/+$/, '');
+
+// Turn an app path such as '/app' into the real address in the browser bar.
+export function withBase(to) {
+  return to.startsWith('/') ? `${BASE}${to}` : to;
+}
+
+// Turn the address in the browser bar back into an app path ('/' or '/app').
 export function normalizePath(p) {
-  const t = p.replace(/\/+$/, '');
+  let t = p;
+  if (BASE && (t === BASE || t.startsWith(`${BASE}/`))) t = t.slice(BASE.length);
+  t = t.replace(/\/+$/, '').replace(/\/index\.html$/, '');
   return t === '' ? '/' : t;
 }
 
@@ -20,7 +32,7 @@ export function usePath() {
 }
 
 export function navigate(to) {
-  window.history.pushState({}, '', to);
+  window.history.pushState({}, '', withBase(to));
   window.dispatchEvent(new Event('prod-desk:navigate'));
   window.scrollTo(0, 0);
 }
@@ -32,7 +44,7 @@ export function Link({ to, children, onClick, ...rest }) {
     if (onClick) onClick(e);
     navigate(to);
   };
-  return <a href={to} onClick={handle} {...rest}>{children}</a>;
+  return <a href={withBase(to)} onClick={handle} {...rest}>{children}</a>;
 }
 
 export function LogoMark() {

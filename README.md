@@ -2,6 +2,10 @@
 
 **Write the film. Plan the shoot.**
 
+### ▶ [Use it online, free: moviemagicm2-cmd.github.io/prod-desk/app](https://moviemagicm2-cmd.github.io/prod-desk/app)
+
+Nothing to install. Opens in Chrome or Edge. Or [download it](#how-to-use-it-on-your-own-computer) and run it on your own computer.
+
 Prod Desk is a free film production desk that runs on your own computer. Write the script in Kannada or English, then break it down, build the shot list, plan casting, crew, locations and gear, schedule the shoot and print call sheets.
 
 - **Free and open source** (MIT licence)
@@ -25,7 +29,15 @@ Prod Desk is a free film production desk that runs on your own computer. Write t
 
 ---
 
-## How to use it
+## How to use it online
+
+Open **https://moviemagicm2-cmd.github.io/prod-desk/app** in Chrome or Edge and start writing.
+
+The website only delivers the program. Your scripts are kept in your own browser and are never uploaded, the same as the downloaded version.
+
+---
+
+## How to use it on your own computer
 
 ### Step 1: Install Node.js (one time only)
 
@@ -104,7 +116,7 @@ server.mjs    the small server that shows the built app
 
 Set the `PORT` environment variable to use a different port.
 
-Because the build is plain static files, you can also host `dist/` on any static web host if you want to.
+The online version is published by GitHub Pages: `.github/workflows/pages.yml` rebuilds and publishes the site on every push to `main`. To build for a sub-folder yourself, set `BASE_PATH` (for example `BASE_PATH=/prod-desk/ npm run build`).
 
 Contributions and bug reports are welcome. Please open an issue.
 
