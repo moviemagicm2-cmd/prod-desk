@@ -1,0 +1,27 @@
+/* Fonts for the script page. They are bundled with the app (free, open licences), so they work offline.
+   A font file is only loaded when that font is chosen. */
+
+/* English, typewriter style */
+@import '@fontsource/cutive-mono/latin-400.css';
+@import '@fontsource/special-elite/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-700.css';
+@import '@fontsource/space-mono/latin-400.css';
+@import '@fontsource/space-mono/latin-700.css';
+@import '@fontsource/anonymous-pro/latin-400.css';
+@import '@fontsource/anonymous-pro/latin-700.css';
+
+/* Kannada */
+@import '@fontsource/noto-sans-kannada/kannada-400.css';
+@import '@fontsource/noto-sans-kannada/kannada-700.css';
+@import '@fontsource/noto-serif-kannada/kannada-400.css';
+@import '@fontsource/noto-serif-kannada/kannada-700.css';
+@import '@fontsource/anek-kannada/kannada-400.css';
+@import '@fontsource/anek-kannada/kannada-700.css';
+@import '@fontsource/baloo-tamma-2/kannada-400.css';
+@import '@fontsource/baloo-tamma-2/kannada-700.css';
+@import '@fontsource/tiro-kannada/kannada-400.css';
+@import '@fontsource/akaya-kanadaka/kannada-400.css';
+@import '@fontsource/benne/kannada-400.css';
+@import '@fontsource/hubballi/kannada-400.css';
+@import '@fontsource/padyakke-expanded-one/kannada-400.css';

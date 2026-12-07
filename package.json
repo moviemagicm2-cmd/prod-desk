@@ -1,0 +1,39 @@
+{
+  "name": "prod-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Prod Desk - a local, offline film production planning tool",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "vite build && node scripts/postbuild.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@fontsource/akaya-kanadaka": "^5.3.0",
+    "@fontsource/anek-kannada": "^5.3.0",
+    "@fontsource/anonymous-pro": "^5.3.0",
+    "@fontsource/baloo-tamma-2": "^5.3.0",
+    "@fontsource/benne": "^5.3.0",
+    "@fontsource/courier-prime": "^5.0.0",
+    "@fontsource/cutive-mono": "^5.3.0",
+    "@fontsource/hubballi": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/noto-sans-kannada": "^5.3.0",
+    "@fontsource/noto-serif-kannada": "^5.3.0",
+    "@fontsource/padyakke-expanded-one": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@fontsource/special-elite": "^5.3.0",
+    "@fontsource/tiro-kannada": "^5.3.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}

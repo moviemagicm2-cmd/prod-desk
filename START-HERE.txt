@@ -1,0 +1,48 @@
+PROD DESK - project folder
+==========================
+
+What this is
+------------
+The full source of Prod Desk, a film production desk that works offline:
+script (Kannada and English), shot list, breakdown, casting, crew, locations,
+gear, schedule and call sheets.
+
+This folder holds only the program. It does not hold any script or production.
+To carry your work to another computer, open the app, press Save in the top bar
+and keep the file it gives you (it ends in .prod-desk.json). Open that file
+from the File menu on the other computer.
+
+
+How to run it
+-------------
+You need Node.js (version 20 or newer) installed.
+
+1. Open a terminal in this folder.
+2. npm install          (once; downloads the parts it needs, about 150 MB)
+3. npm run build        (after every change to the files in src)
+4. npm start            (then open http://localhost:5173/app in Chrome or Edge)
+
+
+What is in the folder
+---------------------
+src/tool      the tool itself (screens, script reader, file import and export)
+src/site      the landing page
+src/theme.css colours, fonts and shared styles
+public        the browser tab icon
+scripts       a small step that runs after each build
+server.mjs    the small server that shows the built app
+index.html, vite.config.js, package.json   project setup
+
+
+Easiest way to start
+--------------------
+Windows: double-click Start-Prod-Desk.bat
+Mac / Linux: sh start-prod-desk.sh
+Full instructions are in README.md.
+
+
+Parts made by other people (all free to use and share)
+------------------------------------------------------
+React, Vite, pdf.js (reads PDF files) and the fonts from Fontsource
+(Courier Prime, Anek Kannada and the other script fonts). Each keeps its own
+licence inside node_modules after "npm install".
