@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { clock, letter, suggestShots, wordLists } from './analyze.js';
-import { formatDate, uid, useProduction, useScript } from './store.jsx';
+import { formatDate, stripClass, uid, useProduction, useScript } from './store.jsx';
 import { localToday } from './script.js';
-import { Icon, Modal, ScreenHead } from './ui.jsx';
+import { GrowText, Icon, ListSearch, Modal, ScreenHead } from './ui.jsx';
 
 const COVERAGE = [
   [1, 'Light', 'the fewest shots that still tell the scene'],
@@ -24,32 +24,15 @@ function Options({ list, value, onChange, label }) {
   );
 }
 
-// A text box that grows with what is written in it, so the whole text is always visible.
-function GrowText({ value, onChange, label }) {
-  const ref = useRef(null);
-  const fit = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  };
-  useLayoutEffect(fit, [value]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(fit); // a narrower or wider column wraps the text differently
-    ro.observe(el.parentElement);
-    return () => ro.disconnect();
-  }, []);
-  return <textarea ref={ref} rows={1} value={value} aria-label={label} onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))} />;
-}
-
 // The whole film's shot list in one table: a dark row per scene, then its shots.
 export default function ShotsScreen() {
   const { production, update } = useProduction();
   const script = useScript();
   const [coverage, setCoverage] = useState(2);
   const [ask, setAsk] = useState(null); // the scene number waiting for "replace or add?"
+  const [query, setQueryState] = useState('');
+  const [active, setActive] = useState(null); // the shot being edited stays in view, even when it stops matching
+  const setQuery = (v) => { setQueryState(v); setActive(null); };
   const lists = useMemo(() => wordLists(production), [production.wordLists]);
   const names = useMemo(() => script.people.map((p) => p.name), [script.people]);
 
@@ -63,17 +46,17 @@ export default function ShotsScreen() {
   }
 
   const shotsOf = (number) => production.shots[number] || [];
-  const change = (number, fn) => update((p) => { if (!p.shots[number]) p.shots[number] = []; fn(p.shots[number]); });
+  const change = (number, fn, undoLabel) => update((p) => { if (!p.shots[number]) p.shots[number] = []; fn(p.shots[number]); }, undoLabel);
   const setShot = (number, i, k, v) => change(number, (l) => { l[i][k] = v; });
   const relabel = (number, l) => { l.forEach((s, i) => { s.no = `${number}${letter(i)}`; }); };
   // a new shot goes after row `at` (or at the end) and starts as a copy of the framing above it
-  const addShot = (number, at) => change(number, (l) => {
+  const addShot = (number, at) => { setQuery(''); change(number, (l) => {
     const from = l[at ?? l.length - 1];
     const fresh = { id: uid('h'), no: '', size: from?.size || '', angle: from?.angle || 'Eye level', lens: from?.lens || '', move: 'Static', frame: from?.frame || '', desc: '', secs: 3, done: false };
     l.splice(at === undefined ? l.length : at + 1, 0, fresh);
     relabel(number, l);
-  });
-  const remove = (number, i) => change(number, (l) => { l.splice(i, 1); relabel(number, l); });
+  }); };
+  const remove = (number, i) => change(number, (l) => { l.splice(i, 1); relabel(number, l); }, 'Shot deleted');
   const move = (number, i, d) => change(number, (l) => { const j = i + d; if (j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; relabel(number, l); } });
 
   // Shots worked out from the scene text. A scene that already has shots is never touched without asking.
@@ -91,6 +74,7 @@ export default function ShotsScreen() {
       relabel(number, p.shots[number]);
     });
     setAsk(null);
+    setQuery('');
   };
   const suggest = (number) => { if (shotsOf(number).length) setAsk(number); else fill(number, 'replace'); };
   const emptyScenes = script.scenes.filter((s) => !shotsOf(s.number).length);
@@ -111,9 +95,20 @@ export default function ShotsScreen() {
   const totalDone = live.reduce((n, l) => n + l.filter((s) => s.done).length, 0);
   const allSecs = live.reduce((n, l) => n + secsOf(l), 0);
 
+  // search: a scene that matches shows all its shots; otherwise only the shots that match
+  const q = query.trim().toLowerCase();
+  const has = (...words) => words.some((w) => String(w || '').toLowerCase().includes(q));
+  const shown = script.scenes.map((sc) => {
+    const all = shotsOf(sc.number).map((s, i) => ({ s, i }));
+    if (!q || has(`${sc.number} · ${sc.heading}`)) return { sc, rows: all, part: false };
+    const hit = all.filter(({ s }) => s.id === active || has(s.no, s.size, s.angle, s.lens, s.move, s.frame, s.desc));
+    return { sc, rows: hit, part: true };
+  }).filter((x) => !x.part || x.rows.length);
+  const shownShots = shown.reduce((n, x) => n + x.rows.length, 0);
+
   return (
     <div className="t-screen">
-      <ScreenHead title="Shot list" sub={`${totalShots} shots · ${totalDone} done · runs ${clock(allSecs)} · the script reads about ${clock(script.totalSeconds)}`}>
+      <ScreenHead title="Shot list" sub={`${totalShots} shots · ${totalDone} done · ${allSecs ? `runs ${clock(allSecs)}` : 'no times yet'} · the script reads about ${clock(script.totalSeconds)}`}>
         <label className="sl-cover" title={COVERAGE.find((c) => c[0] === coverage)[2]}>Coverage
           <select className="t-select" value={coverage} onChange={(e) => setCoverage(Number(e.target.value))} aria-label="Coverage">
             {COVERAGE.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
@@ -133,29 +128,33 @@ export default function ShotsScreen() {
         </Modal>
       )}
 
+      <ListSearch value={query} onChange={setQuery} label="Search shots and scenes" count={`${shownShots} of ${totalShots}`} />
+
       <div className="sl-wrap">
         <table className="sl">
           <thead>
             <tr><th className="c-done" title="Done" /><th>Shot</th><th>Size</th><th>Angle</th><th>Lens</th><th>Move</th><th>Secs</th><th>In frame</th><th>Description</th><th className="c-acts" /></tr>
           </thead>
           <tbody>
-            {script.scenes.map((sc) => {
+            {shown.length === 0 && <tr className="sl-none"><td colSpan={10} className="t-empty">Nothing matches “{query.trim()}”.</td></tr>}
+            {shown.map(({ sc, rows, part }) => {
               const shots = shotsOf(sc.number);
               return (
                 <Fragment key={sc.number}>
                   <tr className="sl-scene">
                     <td colSpan={10}>
                       <div>
-                        <b>SCENE {sc.number} · {sc.heading}</b>
-                        <span>{shots.length ? `${shots.length} ${shots.length === 1 ? 'shot' : 'shots'} · ${clock(secsOf(shots))}` : 'no shots yet'} · reads {clock(sc.seconds)}</span>
+                        <i className={`strip-dot ${stripClass(sc)}`} />
+                        <b>{sc.number} · {sc.heading}</b>
+                        <span>{shots.length ? `${shots.length} ${shots.length === 1 ? 'shot' : 'shots'} · ${secsOf(shots) ? clock(secsOf(shots)) : 'no times yet'}` : 'no shots yet'} · reads {clock(sc.seconds)}</span>
                         <button onClick={() => suggest(sc.number)} title={`Work out shots from the scene text (${COVERAGE.find((c) => c[0] === coverage)[1].toLowerCase()} coverage)`}>Suggest</button>
-                        <button onClick={() => addShot(sc.number)} title="Add an empty shot at the end of this scene">+ Shot</button>
+                        <button onClick={() => addShot(sc.number)} title="Add an empty shot at the end of this scene">Add shot</button>
                       </div>
                     </td>
                   </tr>
-                  {shots.map((s, i) => (
-                    <tr key={s.id} className={s.done ? 'done' : ''}>
-                      <td className="c-done"><input type="checkbox" checked={!!s.done} onChange={(e) => setShot(sc.number, i, 'done', e.target.checked)} aria-label={`Shot ${s.no} done`} title="Done" /></td>
+                  {rows.map(({ s, i }) => (
+                    <tr key={s.id} className={s.done ? 'done' : ''} onFocus={() => setActive(s.id)}>
+                      <td className="c-done"><label><input type="checkbox" checked={!!s.done} onChange={(e) => setShot(sc.number, i, 'done', e.target.checked)} aria-label={`Shot ${s.no} done`} title="Done" /></label></td>
                       <td className="c-no"><input value={s.no} onChange={(e) => setShot(sc.number, i, 'no', e.target.value)} aria-label="Shot" /></td>
                       <td className="c-size" data-label="Size"><Options list={SIZES} value={s.size} onChange={(v) => setShot(sc.number, i, 'size', v)} label="Size" /></td>
                       <td className="c-angle" data-label="Angle"><Options list={ANGLES} value={s.angle} onChange={(v) => setShot(sc.number, i, 'angle', v)} label="Angle" /></td>
@@ -165,10 +164,10 @@ export default function ShotsScreen() {
                       <td className="c-frame" data-label="In frame"><GrowText value={s.frame || ''} onChange={(v) => setShot(sc.number, i, 'frame', v)} label="In frame" /></td>
                       <td className="c-desc" data-label="Description"><GrowText value={s.desc || ''} onChange={(v) => setShot(sc.number, i, 'desc', v)} label="Description" /></td>
                       <td className="c-acts">
-                        <button onClick={() => move(sc.number, i, -1)} disabled={i === 0} title="Move up" aria-label="Move up">↑</button>
-                        <button onClick={() => move(sc.number, i, 1)} disabled={i === shots.length - 1} title="Move down" aria-label="Move down">↓</button>
-                        <button onClick={() => addShot(sc.number, i)} title="Add a shot after this" aria-label="Add a shot after this">+</button>
-                        <button onClick={() => remove(sc.number, i)} title="Delete" aria-label="Delete shot">✕</button>
+                        <button onClick={() => move(sc.number, i, -1)} disabled={part || i === 0} title={part ? 'Clear the search to move shots' : 'Move up'} aria-label="Move up"><Icon name="up" size={15} /></button>
+                        <button onClick={() => move(sc.number, i, 1)} disabled={part || i === shots.length - 1} title={part ? 'Clear the search to move shots' : 'Move down'} aria-label="Move down"><Icon name="down" size={15} /></button>
+                        <button onClick={() => addShot(sc.number, i)} title="Add a shot after this" aria-label="Add a shot after this"><Icon name="plus" size={15} /></button>
+                        <button onClick={() => remove(sc.number, i)} title="Delete" aria-label="Delete shot"><Icon name="trash" size={15} /></button>
                       </td>
                     </tr>
                   ))}

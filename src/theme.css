@@ -1,4 +1,4 @@
-/* Prod Desk's own look: one type family that covers English and Kannada (Anek), electric blue on cool ink. */
+/* Prod Desk's look: one blue in many depths, white cards, soft Apple-style corners. One type family covers English and Kannada (Anek). */
 @import '@fontsource/anek-kannada/latin-400.css';
 @import '@fontsource/anek-kannada/latin-500.css';
 @import '@fontsource/anek-kannada/latin-600.css';
@@ -14,31 +14,58 @@
   --font-head: 'Anek Kannada', 'Nirmala UI', system-ui, sans-serif;
   --font-script: 'Courier Prime', 'Courier New', 'Noto Sans Kannada', 'Nirmala UI', 'Tunga', monospace;
 
-  --bg: #0e1118;
-  --bg-deep: #090b11;
-  --bg-page: #05060a;
-  --card: #161a24;
-  --card-2: #12151e;
-  --card-3: #151924;
-  --ink: #edf1f7;
-  --ink-2: #edf1f7ad;
-  --ink-3: #edf1f770;
-  --line: #edf1f733;
-  --line-soft: #edf1f71a;
-  --accent: #3b7cff;
+  /* One colour, many depths, taken from one picture: #c2d5e1 page, #b2cadd, #7ca3ba, #205e7b.
+     #205e7b (the main button) is the darkest blue allowed. The dark look is soft grey, and blue is only for highlights.
+     Text and surfaces are neutral; red and orange are only for errors and warnings.
+     This block is the dark look. */
+  --warning: #ff9f0a;
+  --bg: #2c2c2e;
+  --bg-deep: #2c2c2e;
+  --bg-page: #2c2c2e;
+  --card: #38383a;
+  --card-2: #3e3e41;
+  --card-3: #38383a;
+  --surface: #434346;
+  --ink: #f5f5f7;
+  --ink-2: #d2d2d7;
+  --ink-3: #b8b8be;
+  --line: #ffffff2b;
+  --line-soft: #ffffff17;
+  --mint: #b2cadd;
+  --accent: #a3c1d3;
+  --accent-fill: #3a7793; /* the main button */
   --accent-ink: #ffffff;
-  --cream: #edf1f7;
-  --cream-ink: #0e1118;
-  --yellow: #f5c451;
-  --blue: #8fb0e8;
-  --green: #35d07f;
-  --field: #0b0e14;
+  --chip: #205e7b;
+  --chip-ink: #ffffff;
+  --danger: #ffb3ad;
+  --cream: #e1eaf4;
+  --cream-ink: #1d1d1f;
+  --yellow: #c2d5e1;
+  --blue: #7ca3ba;
+  --green: #a3c1d3;
+  --field: #2c2c2e;
+  --sand: #48484b;
+  --sand-lit: #545458;
+  --sand-deep: #414144;
+  --shadow: 0 24px 60px -30px #0006;
+  --shadow-paper: 0 22px 50px -30px #0006;
 
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  /* the lit blue ground that pages and windows lie on */
+  --ground: radial-gradient(70% 60% at 18% 12%, var(--sand-lit), transparent 70%), radial-gradient(60% 50% at 90% 100%, var(--sand-deep), transparent 70%), var(--sand);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* quiet fill behind ordinary buttons, a stronger one when pointed at, and the raised part of a switch */
+  --fill: #ffffff1a;
+  --fill-2: #ffffff2b;
+  --thumb: #636367;
+
+  /* corners: small parts, controls, cards, big panels. No pills. */
+  --r-xs: 7px;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 20px;
   --r-xl: 20px;
-  --r-pill: 10px;
+  --r-pill: 11px;
 
   --s-1: 6px;
   --s-2: 8px;
@@ -54,23 +81,38 @@
 }
 
 html[data-theme='light'] {
-  --bg: #f3f5fa;
-  --bg-deep: #e7ebf3;
-  --bg-page: #f3f5fa;
+  --bg: #c2d5e1;
+  --bg-deep: #c2d5e1;
+  --bg-page: #c2d5e1;
   --card: #ffffff;
-  --card-2: #f8f9fc;
+  --card-2: #f5f5f7;
   --card-3: #ffffff;
-  --ink: #121620;
-  --ink-2: #121620b0;
-  --ink-3: #12162073;
-  --line: #1216202e;
-  --line-soft: #12162017;
-  --accent: #2563eb;
-  --cream: #121620;
-  --cream-ink: #edf1f7;
-  --yellow: #b7791f;
-  --field: #eef1f6;
+  --surface: #dbe6ee;
+  --ink: #1d1d1f;
+  --ink-2: #3c4b57;
+  --ink-3: #4b5a66;
+  --line: #0d283933;
+  --line-soft: #0d28391a;
+  --accent: #205e7b;
+  --accent-fill: #205e7b;
+  --accent-ink: #ffffff;
+  --chip: #d3e2ec;
+  --chip-ink: #205e7b;
+  --cream: #205e7b;
+  --cream-ink: #ffffff;
+  --yellow: #205e7b;
+  --green: #205e7b;
+  --danger: #b8000f;
+  --field: #ffffff;
+  --sand: #8fb2c6;
+  --sand-lit: #adc8d8;
+  --sand-deep: #7ca3ba;
+  --shadow: 0 24px 60px -24px #00000059;
+  --shadow-paper: 0 22px 46px -26px #00000073;
   color-scheme: light;
+  --fill: #205e7b1f;
+  --fill-2: #205e7b33;
+  --thumb: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -84,7 +126,7 @@ body {
   line-height: 1.5;
   overflow-x: hidden;
 }
-h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 700; margin: 0; letter-spacing: -0.015em; line-height: 1.1; }
+h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 600; margin: 0; letter-spacing: -0.03em; line-height: 1.08; }
 p { margin: 0; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -96,19 +138,26 @@ img, svg { max-width: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* shared pieces */
-.logo { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-head); font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.logo { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-head); font-weight: 600; font-size: 18px; letter-spacing: -0.02em; }
 .logo-mark { width: 28px; height: 28px; flex: none; }
+.logo span { padding-top: 0.2em; }
 .logo b { font-weight: 500; color: var(--ink-2); margin-left: 0.22em; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 42px; padding: 0 18px; border-radius: var(--r-pill);
-  border: 1px solid var(--line); background: transparent; color: var(--ink);
+  border: 1px solid transparent; background: var(--fill); color: var(--ink);
   font-weight: 600; font-size: 15px; white-space: nowrap;
 }
-.btn:hover { border-color: var(--ink-3); }
+.btn:hover { background: var(--fill-2); }
 .btn-cream { background: var(--cream); color: var(--cream-ink); border-color: var(--cream); }
-.btn-accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.btn-lg { height: 56px; font-size: 16px; padding: 0 28px; }
+/* order matters: the filled button comes after the plain hover */
+.btn-accent { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent-fill); }
+.btn-accent:hover { background: color-mix(in oklab, var(--accent-fill) 86%, #888); }
+.btn-lg { height: 52px; font-size: 16px; padding: 0 24px; border-radius: 13px; }
 .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
-.btn-danger { color: var(--accent); }
+.btn-danger { color: var(--danger); }
+/* Anek sits high in its line: this brings the capitals to the middle of a button */
+.btn { padding-top: 0.28em; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

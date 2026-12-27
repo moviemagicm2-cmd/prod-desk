@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './theme.css';
 import './site/site.css';
 import './tool/tool.css';
+import './motion.css';
 import { usePath } from './site/Shell.jsx';
 import Home from './site/Home.jsx';
 import ToolApp from './tool/ToolApp.jsx';

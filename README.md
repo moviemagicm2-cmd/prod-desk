@@ -6,12 +6,12 @@
 
 Nothing to install. Opens in Chrome or Edge. Or [download it](#how-to-use-it-on-your-own-computer) and run it on your own computer.
 
-Prod Desk is a free film production desk that runs on your own computer. Write the script in Kannada or English, then break it down, build the shot list, plan casting, crew, locations and gear, schedule the shoot and print call sheets.
+Prod Desk is a free film production desk that runs on your own computer. Write the script in English or any of 22 Indian languages, then break it down, build the shot list, plan casting, crew, locations and gear, schedule the shoot and print call sheets.
 
 - **Free and open source** (MIT licence)
 - **Works offline.** No account, no sign-up, no internet needed after the first install
 - **Private.** Your scripts never leave your computer. Nothing is uploaded anywhere
-- **Kannada and English** scripts, with screenplay fonts for both
+- **English and 22 Indian languages**: Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu and Urdu
 
 ---
 
@@ -26,6 +26,16 @@ Prod Desk is a free film production desk that runs on your own computer. Write t
 | **Schedule** | Plan shoot days |
 | **Call sheets** | Ready-to-print call sheets for each day |
 | **Export** | Script as Fountain, Word (.docx / .doc) or plain text; script, shot list, breakdown and call sheets as PDF (print); the full project file |
+
+---
+
+## New in version 2
+
+- Scripts in 22 Indian languages, with Urdu, Kashmiri and Sindhi set from the right
+- Save as PDF on every screen
+- A cleaner blue look, with a soft grey dark mode
+- Word export (.docx and .doc) in all 22 languages
+- Tall letters are no longer cut at PDF page breaks
 
 ---
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { formatEighths } from './script.js';
 import { formatDate, groupDays, sceneCastIds, sceneSynopsis, useProduction, useScript } from './store.jsx';
-import { ConfirmModal, Icon, ScreenHead } from './ui.jsx';
+import { ConfirmModal, GrowText, Icon, PdfButton, ScreenHead } from './ui.jsx';
 
 function locationsFor(production, scenes) {
   const found = [];
@@ -62,15 +62,15 @@ export default function CallSheetScreen() {
 
   const saved = production.callsheets[day.strip.id];
   const sheet = saved || generated;
-  const edit = (fn) => update((p) => {
+  const edit = (fn, undoLabel) => update((p) => {
     const cur = p.callsheets[day.strip.id] || structuredClone(generated);
     fn(cur);
     p.callsheets[day.strip.id] = cur;
-  });
+  }, undoLabel);
   const set = (field) => (v) => edit((s) => { s[field] = v; });
   const setRow = (list, i, field, v) => edit((s) => { s[list][i][field] = v; });
   const addRow = (list, row) => edit((s) => { s[list].push(row); });
-  const delRow = (list, i) => edit((s) => { s[list].splice(i, 1); });
+  const delRow = (list, i) => edit((s) => { s[list].splice(i, 1); }, 'Row deleted');
 
   const depts = [...new Set(sheet.crew.map((c) => c.dept || 'Other'))];
 
@@ -82,7 +82,7 @@ export default function CallSheetScreen() {
         </select>
         {saved && <button className="t-btn" onClick={() => setAskRegen(true)}>Regenerate</button>}
         {askRegen && <ConfirmModal title="Regenerate this call sheet?" message="Your hand edits on this day's call sheet are replaced with a fresh one built from the schedule." yes="Regenerate" onYes={() => update((p) => { delete p.callsheets[day.strip.id]; })} onClose={() => setAskRegen(false)} />}
-        <button className="t-btn primary" onClick={() => window.print()}><Icon name="print" size={16} /> Print / Save as PDF</button>
+        <PdfButton name={`Call sheet day ${day.number}`} primary />
       </ScreenHead>
 
       <div className="cs-wrap">
@@ -116,15 +116,15 @@ export default function CallSheetScreen() {
           </div>
 
           <h3 className="cs-h">Scenes</h3>
-          <div className="cs-scroll"><table className="cs-table">
+          <div className="cs-scroll"><table className="cs-table cs-scenes">
             <thead><tr><th>Sc</th><th>I/E D/N</th><th>Set</th><th>Description</th><th>Pages</th><th>Cast</th><th className="no-print" /></tr></thead>
             <tbody>
               {sheet.scenes.map((r, i) => (
                 <tr key={i}>
                   <td data-label="Sc"><Cell value={r.scene} onChange={(v) => setRow('scenes', i, 'scene', v)} label="Scene" className="w-sm" /></td>
                   <td data-label="I/E D/N"><Cell value={r.ie} onChange={(v) => setRow('scenes', i, 'ie', v)} label="INT/EXT, day/night" className="w-md" /></td>
-                  <td data-label="Set"><Cell value={r.set} onChange={(v) => setRow('scenes', i, 'set', v)} label="Set" /></td>
-                  <td data-label="Description"><Cell value={r.synopsis} onChange={(v) => setRow('scenes', i, 'synopsis', v)} label="Description" /></td>
+                  <td data-label="Set"><GrowText className="cs-in" value={r.set || ''} onChange={(v) => setRow('scenes', i, 'set', v)} label="Set" /></td>
+                  <td data-label="Description"><GrowText className="cs-in" value={r.synopsis || ''} onChange={(v) => setRow('scenes', i, 'synopsis', v)} label="Description" /></td>
                   <td data-label="Pages"><Cell value={r.pages} onChange={(v) => setRow('scenes', i, 'pages', v)} label="Pages" className="w-md" /></td>
                   <td data-label="Cast"><Cell value={r.cast} onChange={(v) => setRow('scenes', i, 'cast', v)} label="Cast" className="w-md" /></td>
                   <td className="no-print"><button className="t-icon-btn" onClick={() => delRow('scenes', i)} aria-label="Remove row"><Icon name="trash" size={14} /></button></td>

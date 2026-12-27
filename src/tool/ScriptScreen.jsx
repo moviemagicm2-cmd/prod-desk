@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { compareRevisions, formatEighths, localToday, parseScript, readScriptFile, REVISION_COLORS, SCRIPT_FILE_TYPES, sceneStatusMap } from './script.js';
 import { take } from './bus.js';
-import { clearPlanning, currentRevision, hasPlanning, uid, useProduction } from './store.jsx';
+import { overRtl } from './languages.js';
+import { clearPlanning, currentRevision, formatDate, hasPlanning, stripClass, uid, useProduction } from './store.jsx';
 import { Icon, Modal, ScreenHead } from './ui.jsx';
-import { EN_FONTS, KN_FONTS, scriptFonts } from './fonts.js';
+import { EN_FONTS, IN_FONTS, KN_FONTS, scriptFonts } from './fonts.js';
 import { findHits, followType, insertAfter, lastWrittenLine, LINE_TYPES, PLACEHOLDER, rawFor, removeLines, setTitleField, showFor, sourceText, tidyTitleValue, TITLE_FIELDS, typedLines } from './pageEdit.js';
 
-export function ScriptElement({ el, number, mark, children, extra = '', id, onClick, onMouseDown }) {
+export function ScriptElement({ el, number, mark, children, extra = '', id, over, onClick, onMouseDown }) {
   if (el.type === 'heading') {
     return (
       <div className={`sp-heading${extra}`} id={id} onClick={onClick} onMouseDown={onMouseDown}>
@@ -16,7 +17,7 @@ export function ScriptElement({ el, number, mark, children, extra = '', id, onCl
       </div>
     );
   }
-  return <div className={`sp-${el.type}${extra}`} onClick={onClick} onMouseDown={onMouseDown}>{children}</div>;
+  return <div className={`sp-${el.type}${over ? ' sp-over-rtl' : ''}${extra}`} onClick={onClick} onMouseDown={onMouseDown}>{children}</div>;
 }
 
 function RevisionDot({ color }) {
@@ -154,7 +155,7 @@ function EditRevision({ rev, onClose }) {
         <div className="t-check">
           <span><b>Delete "{rev.name}" for good?</b> Its script text is removed. Your other drafts stay.</span>
           <button className="t-btn" onClick={() => setSure(false)}>Keep it</button>
-          <button className="t-btn primary" onClick={remove}>Yes, delete</button>
+          <button className="t-btn danger" onClick={remove}>Yes, delete</button>
         </div>
       ) : (
         <div className="t-row between">
@@ -266,7 +267,7 @@ function paginate(blocks, tops, bottoms) {
 // Pick the fonts for the script: one for English, one for Kannada. Each name is shown in its own font.
 // A few lines of the real script for the font preview: the opening, plus the first Kannada lines if there are any.
 function previewBlocks(script) {
-  const all = script.scenes.flatMap((sc) => sc.elements.map((el) => ({ el, number: sc.number })));
+  const all = script.scenes.flatMap((sc) => sc.elements.map((el, i) => ({ el, number: sc.number, over: overRtl(sc.elements, i) })));
   const isKn = (b) => /[\u0C80-\u0CFF]/.test(b.el.text);
   const isEn = (b) => /[A-Za-z]{3}/.test(b.el.text);
   const firstOf = (test) => { const i = all.findIndex(test); return i < 0 ? [] : all.slice(Math.max(0, i - (i > 0 && all[i - 1].el.type === 'heading' ? 1 : 0)), i + 3); };
@@ -278,15 +279,16 @@ function previewBlocks(script) {
 function FontsDialog({ script, onClose }) {
   const { production, update } = useProduction();
   const saved = scriptFonts(production);
-  const [pick, setPick] = useState({ en: saved.en.id, kn: saved.kn.id });
+  const [pick, setPick] = useState({ en: saved.en.id, kn: saved.kn.id, in: saved.in.id });
   const en = EN_FONTS.find((f) => f.id === pick.en) || EN_FONTS[0];
   const kn = KN_FONTS.find((f) => f.id === pick.kn) || KN_FONTS[0];
+  const ind = IN_FONTS.find((f) => f.id === pick.in) || IN_FONTS[0];
   const lines = previewBlocks(script);
   const hasKannada = lines.some((b) => /[\u0C80-\u0CFF]/.test(b.el.text));
-  const changed = pick.en !== saved.en.id || pick.kn !== saved.kn.id;
-  const ok = () => { update((p) => { p.fonts = { en: pick.en, kn: pick.kn }; }); onClose(); };
+  const changed = pick.en !== saved.en.id || pick.kn !== saved.kn.id || pick.in !== saved.in.id;
+  const ok = () => { update((p) => { p.fonts = { en: pick.en, kn: pick.kn, in: pick.in }; }); onClose(); };
   const list = (kind, fonts, sample) => (
-    <div className="fb-list" role="listbox" aria-label={kind === 'en' ? 'English font' : 'Kannada font'}>
+    <div className="fb-list" role="listbox" aria-label={kind === 'en' ? 'English font' : kind === 'kn' ? 'Kannada font' : 'Font for other Indian languages'}>
       {fonts.map((f) => (
         <button key={f.id} role="option" aria-selected={pick[kind] === f.id} className={pick[kind] === f.id ? 'on' : ''} onClick={() => setPick({ ...pick, [kind]: f.id })} onDoubleClick={ok} title={f.note}>
           <i>{pick[kind] === f.id ? '✓' : ''}</i>
@@ -298,16 +300,18 @@ function FontsDialog({ script, onClose }) {
   );
   return (
     <Modal title="Script fonts" onClose={onClose}>
-      <div className="fb-preview paper-mini" style={{ fontFamily: `${en.family}, ${kn.family}, 'Courier Prime', monospace` }} aria-label="Preview">
-        {lines.map((b, i) => <ScriptElement key={i} el={b.el} number={b.number}>{b.el.text}</ScriptElement>)}
+      <div className="fb-preview paper-mini" style={{ fontFamily: `${en.family}, ${kn.family}, ${ind.family}, 'Courier Prime', monospace` }} aria-label="Preview">
+        {lines.map((b, i) => <ScriptElement key={i} el={b.el} number={b.number} over={b.over}>{b.el.text}</ScriptElement>)}
         {!hasKannada && <div className="sp-action">ಕನ್ನಡ: ರವಿ ಮೆಲ್ಲಗೆ ನಗುತ್ತಾನೆ.</div>}
+        {!lines.some((b) => /[\u0900-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F]/.test(b.el.text)) && <div className="sp-action">हिन्दी: राहुल धीरे से मुस्कुराता है। · தமிழ்: மீனா சிரிக்கிறாள்.</div>}
       </div>
       <div className="fb-cols">
         <div><h3>English</h3>{list('en', EN_FONTS, 'Scene 12')}</div>
         <div><h3>ಕನ್ನಡ</h3>{list('kn', KN_FONTS, 'ಕನ್ನಡ ಸಿನಿಮಾ')}</div>
+        <div><h3>हिन्दी · தமிழ் · తెలుగు · മലയാളം · বাংলা</h3>{list('in', IN_FONTS, 'हिन्दी தமிழ் తెలుగు മലയാളം বাংলা')}</div>
       </div>
       <div className="fb-foot">
-        <span>{en.name} + {kn.name}</span>
+        <span>{en.name} + {kn.name} + {ind.name}</span>
         <button className="t-btn" onClick={onClose}>Cancel</button>
         <button className="t-btn primary" onClick={ok}>{changed ? 'OK, use these' : 'OK'}</button>
       </div>
@@ -389,7 +393,7 @@ function TitleInput({ te, label, lines = false }) {
 // `ed` (page mode only) makes every line clickable and holds the line being typed; `find` marks search hits;
 // `te` does the same for the title page.
 function Paper({ script, title, statusMap, revision, zoom = 100, fontKey = '', ed = null, find = null, te = null }) {
-  const blocks = useMemo(() => script.scenes.flatMap((sc) => sc.elements.map((el) => ({ el, number: sc.number }))), [script]);
+  const blocks = useMemo(() => script.scenes.flatMap((sc) => sc.elements.map((el, i) => ({ el, number: sc.number, over: overRtl(sc.elements, i) }))), [script]);
   const measureRef = useRef(null);
   const [pages, setPages] = useState(null);
   const [fonts, setFonts] = useState(0);
@@ -459,7 +463,7 @@ function Paper({ script, title, statusMap, revision, zoom = 100, fontKey = '', e
     }
     const can = ed && b.el.src;
     const node = (
-      <ScriptElement key={i} el={b.el} number={b.number} mark={changed && head} extra={`${changed ? ' sp-mark' : ''}${can ? ' sp-can' : ''}`} id={head ? `scene-${b.number}` : undefined}
+      <ScriptElement key={i} el={b.el} number={b.number} over={b.over} mark={changed && head} extra={`${changed ? ' sp-mark' : ''}${can ? ' sp-can' : ''}`} id={head ? `scene-${b.number}` : undefined}
         onClick={can && !editing ? () => openLine(i) : undefined}
         onMouseDown={can && editing ? (ev) => { ev.preventDefault(); openLine(i); } : undefined}>
         {marked(i, b.el.text)}
@@ -475,7 +479,7 @@ function Paper({ script, title, statusMap, revision, zoom = 100, fontKey = '', e
     <div className="paper-wrap">
       {/* the same text at full A4 size, off screen, only to measure where the pages break */}
       <div className="paper measure" ref={measureRef} aria-hidden="true">
-        {blocks.map((b, i) => <ScriptElement key={i} el={b.el} number={b.number}>{b.el.text}</ScriptElement>)}
+        {blocks.map((b, i) => <ScriptElement key={i} el={b.el} number={b.number} over={b.over}>{b.el.text}</ScriptElement>)}
       </div>
       <div className="sheets">
         <article className="paper sheet title-sheet" aria-label="Title page" style={sheetStyle}>
@@ -513,6 +517,54 @@ function Paper({ script, title, statusMap, revision, zoom = 100, fontKey = '', e
       </div>
       <p className="sheets-count no-print">{shown.length} {shown.length === 1 ? 'page' : 'pages'} plus the title page · A4</p>
     </div>
+  );
+}
+
+// The scenes beside the page: shows where you are, and a click goes there.
+function SceneNav({ scenes }) {
+  const list = useMemo(() => scenes.filter((s) => s.elements.some((el) => el.type === 'heading')), [scenes]);
+  const [now, setNow] = useState(list[0]?.number);
+  const boxRef = useRef(null);
+  const hold = useRef(0); // after a click the choice stays put while the page is still travelling
+  useEffect(() => {
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      if (Date.now() < hold.current) return;
+      let cur = list[0]?.number;
+      for (const s of list) {
+        const el = document.getElementById(`scene-${s.number}`);
+        if (el && el.getBoundingClientRect().top <= 200) cur = s.number;
+      }
+      setNow(cur);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(read); };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf); };
+  }, [list]);
+  useEffect(() => { // keep the current scene in view inside a long list
+    const box = boxRef.current;
+    const el = box && box.querySelector('.on');
+    if (!el) return;
+    if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight;
+  }, [now]);
+  const goTo = (number) => {
+    hold.current = Date.now() + 900;
+    setNow(number);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`scene-${number}`)?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  };
+  return (
+    <nav className="sc-nav no-print" aria-label="Scenes" ref={boxRef}>
+      {list.map((s, i) => (
+        <button key={`${s.number}-${i}`} className={s.number === now ? 'on' : ''} aria-current={s.number === now ? 'true' : undefined} onClick={() => goTo(s.number)} title={s.heading}>
+          <i className={`strip-dot ${stripClass(s)}`} /><b>{s.number}</b>
+          <span><em>{s.set || s.heading}</em><small>{s.ie} · {s.dn === 'N' ? 'Night' : 'Day'} · {formatEighths(s.eighths)} pp</small></span>
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -570,7 +622,7 @@ export default function ScriptScreen() {
     if (!p) return;
     clearTimeout(p.timer);
     pending.current = null;
-    update((prod) => { const r = prod.revisions.find((x) => x.id === p.id); if (r) r.text = p.text; });
+    update((prod) => { const r = prod.revisions.find((x) => x.id === p.id); if (r) r.text = p.text; }, undefined, p.merge);
     setSaved(true);
   }, [update]);
 
@@ -578,7 +630,7 @@ export default function ScriptScreen() {
     setDraft(text);
     setSaved(false);
     if (pending.current) clearTimeout(pending.current.timer);
-    pending.current = { id: rev.id, text, timer: setTimeout(flush, 350) };
+    pending.current = { id: rev.id, text, merge: mode === 'write' ? `script-${rev.id}` : undefined, timer: setTimeout(flush, 350) };
   };
 
   // Follow the saved text when it changes from outside (another revision, an import, a new production).
@@ -592,7 +644,8 @@ export default function ScriptScreen() {
     const onHide = () => flush();
     window.addEventListener('pagehide', onHide);
     window.addEventListener('beforeunload', onHide);
-    return () => { window.removeEventListener('pagehide', onHide); window.removeEventListener('beforeunload', onHide); };
+    window.addEventListener('prod-desk:flush', onHide);
+    return () => { window.removeEventListener('pagehide', onHide); window.removeEventListener('beforeunload', onHide); window.removeEventListener('prod-desk:flush', onHide); };
   }, [flush]);
 
   const setMode = (m) => {
@@ -775,9 +828,9 @@ export default function ScriptScreen() {
       <ScreenHead title="Script" sub={`${script.scenes.length} ${script.scenes.length === 1 ? 'scene' : 'scenes'} · ${formatEighths(script.totalEighths)} pages · ${rev.name}`}>
         <button className={`t-btn${mode === 'write' ? ' on' : ''}`} onClick={() => setMode(mode === 'write' ? 'page' : 'write')}>{mode === 'write' ? 'Back to page' : 'Edit text'}</button>
         <button className="t-btn" disabled={empty} onClick={() => { flush(); setStats(true); }}>Stats</button>
-        <button className="t-btn" onClick={() => { flush(); setPickFonts(true); }} title="Choose the fonts for English and Kannada">Fonts</button>
+        <button className="t-btn" onClick={() => { flush(); setPickFonts(true); }} title="Choose the fonts for English, Kannada and the other Indian languages">Fonts</button>
         <button className="t-btn" disabled={empty} onClick={savePdf} title='Opens the print window: choose "Save as PDF"'><Icon name="print" size={16} /> Save as PDF</button>
-        <button className={`t-btn${comparing ? ' on' : ''}`} disabled={production.revisions.length < 2} onClick={() => { flush(); setComparing(!comparing); setTo(rev.id); setFrom(production.revisions[Math.max(0, idx - 1)].id); }}>Compare revisions</button>
+        <button className={`t-btn${comparing ? ' on' : ''}`} disabled={production.revisions.length < 2} onClick={() => { flush(); setComparing(!comparing); setTo(rev.id); setFrom(production.revisions[Math.max(0, idx - 1)].id); }} title="Compare two drafts side by side">Compare</button>
         <button className="t-btn primary" onClick={() => { flush(); setAdding(true); }}><Icon name="plus" size={16} /> Add revision</button>
       </ScreenHead>
 
@@ -787,7 +840,7 @@ export default function ScriptScreen() {
           <span key={r.id} className={`rev-item${r.id === rev.id ? ' on' : ''}`}>
             <button role="tab" aria-selected={r.id === rev.id} className={`rev-chip${r.id === rev.id ? ' on' : ''}`} onClick={() => { flush(); update((p) => { p.currentRevision = r.id; }); }}>
               <RevisionDot color={r.color} />
-              <span><b>{r.name}</b><small>{r.color} · {r.date}</small></span>
+              <span><b>{r.name}</b><small>{r.color} · {formatDate(r.date, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>
             </button>
             {r.id === rev.id && (
               <button className="rev-edit" onClick={() => { flush(); setEditingRev(true); }} title="Edit this draft's name, colour and date" aria-label="Edit draft"><Icon name="edit" size={15} /></button>
@@ -812,6 +865,7 @@ export default function ScriptScreen() {
       )}
       {!empty && (
         <div className="zoom" role="group" aria-label="Page zoom">
+          <span className="zoom-label">Zoom</span>
           <button onClick={() => setZoom(zoom - 10)} disabled={zoom <= 50} title="Zoom out" aria-label="Zoom out">−</button>
           <button className="zoom-now" onClick={() => setZoom(100)} title="Back to 100%">{zoom}%</button>
           <button onClick={() => setZoom(zoom + 10)} disabled={zoom >= 200} title="Zoom in" aria-label="Zoom in">+</button>
@@ -853,13 +907,16 @@ export default function ScriptScreen() {
           </div>
         </div>
       ) : (
-        <>
+        <div className="sc-layout">
+          <SceneNav scenes={script.scenes} />
+          <div className="sc-page">
           <Paper script={script} title={title} statusMap={statusMap} revision={`${rev.name} · ${rev.color} revision · ${rev.date}`} zoom={zoom} fontKey={JSON.stringify(production.fonts || '')} ed={ed} find={find} te={te} />
           <div className="page-foot no-print">
             <button className="t-btn" onClick={addAtEnd} disabled={!!edit}><Icon name="plus" size={16} /> Add a line at the end</button>
             <p className="t-hint">Click any line on the page, or on the title page, to change it. Enter saves it and starts a new line under it. {saved ? 'Saved.' : 'Saving...'}</p>
           </div>
-        </>
+          </div>
+        </div>
       )}
 
       {adding && <AddRevision onClose={() => { setAdding(false); setIncoming(null); }} initial={incoming} />}

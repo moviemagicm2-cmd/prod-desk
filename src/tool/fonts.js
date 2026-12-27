@@ -1,6 +1,7 @@
 // The fonts you can choose for the script: one for English text, one for Kannada text.
 // In a mixed script each letter uses the font that has it, so both choices show at once.
 import './script-fonts.css';
+import { INDIAN_FONT_STACK } from './languages.js';
 
 export const EN_FONTS = [
   { id: 'courier-prime', name: 'Courier Prime', family: "'Courier Prime'", note: 'the screenplay standard' },
@@ -27,18 +28,31 @@ export const KN_FONTS = [
   { id: 'tunga', name: 'Tunga', family: 'Tunga', note: 'Windows classic' },
 ];
 
-export const DEFAULT_FONTS = { en: 'courier-prime', kn: 'noto-sans-kannada' };
+// One style for Hindi, Marathi, Tamil, Telugu, Malayalam, Bengali, Gujarati, Punjabi and Odia together:
+// each style has a font for every one of those scripts, so a mixed script stays in one look.
+export const IN_FONTS = [
+  { id: 'clean', name: 'Clean (Noto Sans)', note: 'clear and neutral',
+    family: "'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Malayalam', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya'" },
+  { id: 'book', name: 'Book (Noto Serif)', note: 'printed-book style, for long reading',
+    family: "'Noto Serif Devanagari', 'Noto Serif Tamil', 'Noto Serif Telugu', 'Noto Serif Malayalam', 'Noto Serif Bengali', 'Noto Serif Gujarati', 'Noto Serif Gurmukhi', 'Noto Serif Oriya'" },
+  { id: 'rounded', name: 'Rounded (Baloo)', note: 'round and friendly',
+    family: "'Baloo 2', 'Baloo Thambi 2', 'Baloo Tammudu 2', 'Baloo Chettan 2', 'Baloo Da 2', 'Baloo Bhai 2', 'Baloo Paaji 2', 'Baloo Bhaina 2'" },
+  { id: 'windows', name: 'Nirmala UI', note: 'Windows default', family: "'Nirmala UI'" },
+];
+
+export const DEFAULT_FONTS = { en: 'courier-prime', kn: 'noto-sans-kannada', in: 'clean' };
 
 export function scriptFonts(production) {
   const f = production.fonts || {};
   return {
     en: EN_FONTS.find((x) => x.id === f.en) || EN_FONTS[0],
     kn: KN_FONTS.find((x) => x.id === f.kn) || KN_FONTS[0],
+    in: IN_FONTS.find((x) => x.id === f.in) || IN_FONTS[0],
   };
 }
 
-// The CSS font list: the English choice first, then the Kannada choice, then safe fallbacks.
+// The CSS font list: the English choice first, then the Kannada choice, then a font for every other Indian script, then safe fallbacks.
 export function fontStack(production) {
-  const { en, kn } = scriptFonts(production);
-  return `${en.family}, ${kn.family}, 'Courier Prime', 'Courier New', 'Nirmala UI', monospace`;
+  const { en, kn, in: ind } = scriptFonts(production);
+  return `${en.family}, ${kn.family}, ${ind.family}, ${INDIAN_FONT_STACK}, 'Courier Prime', 'Courier New', 'Nirmala UI', monospace`;
 }

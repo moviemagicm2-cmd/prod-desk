@@ -67,8 +67,10 @@ function ProductionDialog({ onClose }) {
   );
 }
 
+const OWN_UNDO = '.find, .sb-filters, .bd-tagbar, .sc-page, .sw-layout';
+
 export default function ToolApp() {
-  const { production, replace } = useProduction();
+  const { production, replace, undoable, undo, redo, steps, dropUndo } = useProduction();
   const [screenId, go] = useHashScreen();
   const [editInfo, setEditInfo] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -80,12 +82,12 @@ export default function ToolApp() {
   const scriptRef = useRef(null);
   const screen = SCREENS.find((s) => s.id === screenId);
   const View = screen.view;
-  const stepNo = SCREENS.indexOf(screen) + 1;
-  const prevScreen = SCREENS[stepNo - 2];
-  const nextScreen = SCREENS[stepNo];
 
   useEffect(() => { document.title = `${production.info.title} · Prod Desk`; }, [production.info.title]);
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(''), 4000); return () => clearTimeout(t); } return undefined; }, [note]);
+
+  // the message after a delete stays for 8 seconds; Undo itself stays in the top bar
+  useEffect(() => { if (undoable) { const t = setTimeout(dropUndo, 8000); return () => clearTimeout(t); } return undefined; }, [undoable, dropUndo]);
 
   // ---- the file on disk this production is saved in ----
   const [file, setFile] = useState({ handle: null, name: '' });
@@ -153,7 +155,21 @@ export default function ToolApp() {
     if (!unsaved && file.name) { run(); return; }
     setAsk({ title, message: unsaved ? 'The production open now has changes that are not saved to a file. They are replaced.' : 'The production open now is replaced.', yes, run });
   };
+  // Undo and Redo go to the screen the change was made on, so it is always in view.
+  const goBack = (run, word) => {
+    const at = run();
+    if (at === null) return;
+    const id = at.replace('#', '') || 'script';
+    if (id !== screenId && SCREENS.some((s) => s.id === id)) go(id);
+    setNote(word);
+  };
+  const doUndo = () => goBack(undo, 'Undone');
+  const doRedo = () => goBack(redo, 'Redone');
+
   const fileItems = [
+    ['Undo', 'Ctrl+Z', doUndo, !steps.undo],
+    ['Redo', 'Ctrl+Y', doRedo, !steps.redo],
+    null,
     ['New', '', () => confirmThen('Start an empty production?', 'Start empty', () => { replace(makeBlankProduction()); setGen((g) => g + 1); setFile({ handle: null, name: '' }); files.rememberHandle(null); setSavedJson(null); go('script'); setNote('Started an empty production. Write or import your script.'); })],
     ['Open…', 'Ctrl+O', () => confirmThen('Open another production?', 'Open', doOpen)],
     ['Save', 'Ctrl+S', doSave],
@@ -169,15 +185,21 @@ export default function ToolApp() {
     ['Load the sample film', '', () => confirmThen('Load the sample production?', 'Load sample', () => { replace(makeSampleProduction()); setGen((g) => g + 1); setFile({ handle: null, name: '' }); files.rememberHandle(null); setSavedJson(null); setNote('Sample production loaded.'); })],
   ];
 
-  // Ctrl+S, Ctrl+Shift+S, Ctrl+O
+  // Ctrl+S, Ctrl+Shift+S, Ctrl+O, Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z)
   const keys = useRef({});
-  keys.current = { doSave, doSaveAs, open: fileItems[1][2] };
+  keys.current = { doSave, doSaveAs, open: fileItems.find((it) => it && it[0] === 'Open…')[2], doUndo, doRedo };
   useEffect(() => {
     const on = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 's') { e.preventDefault(); (e.shiftKey ? keys.current.doSaveAs : keys.current.doSave)(); }
       if (k === 'o') { e.preventDefault(); keys.current.open(); }
+      if (k === 'z' || k === 'y') {
+        // boxes that keep their own words until you finish (search, dialogs, a line of the script) undo by themselves
+        if (document.querySelector('.t-modal') || (e.target.matches && e.target.matches('input, textarea') && e.target.closest(OWN_UNDO))) return;
+        e.preventDefault();
+        (k === 'y' || e.shiftKey ? keys.current.doRedo : keys.current.doUndo)();
+      }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -185,8 +207,10 @@ export default function ToolApp() {
   useEffect(() => {
     if (!menu) return undefined;
     const close = (e) => { if (!e.target.closest('.t-file')) setMenu(false); };
+    const esc = (e) => { if (e.key === 'Escape') { setMenu(false); document.querySelector('.t-file > button')?.focus(); } };
     window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', esc); };
   }, [menu]);
 
   return (
@@ -194,17 +218,19 @@ export default function ToolApp() {
       <div className="t-body">
         <header className="t-topbar">
           <Logo />
-          <button className="t-prod" onClick={() => setEditInfo(true)} title="Edit production details"><b>{production.info.title}</b></button>
-          <span className={`t-saved${unsaved ? ' no' : ''}`} title={file.name ? `File: ${file.name}` : 'Not saved to a file yet. It is still kept in this browser.'}>
-            {file.name ? (unsaved ? `${file.name} · not saved` : `${file.name} · saved`) : 'Not saved to a file'}
+          <button className="t-prod" onClick={() => setEditInfo(true)} title="Edit production details"><b>{production.info.title}</b><Icon name="edit" size={14} /></button>
+          <span className={`t-saved${unsaved && file.name ? ' no' : ''}`} title={file.name ? `File: ${file.name}` : 'Your work is kept in this browser. Use Save to also keep it as a file.'}>
+            {file.name ? (unsaved ? `Saved here, ${file.name} not updated` : `Saved in ${file.name}`) : 'Saved here, no file yet'}
           </span>
-          <button className={`t-btn sm${unsaved || !file.name ? ' needs' : ''}`} onClick={doSave} title={unsaved || !file.name ? 'Not saved to a file yet. Save (Ctrl+S)' : 'Saved. Save again (Ctrl+S)'}><Icon name="download" size={15} /> Save</button>
+          <button className="t-icon-btn t-undo" onClick={doUndo} disabled={!steps.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
+          <button className="t-icon-btn t-undo" onClick={doRedo} disabled={!steps.redo} title="Redo (Ctrl+Y)" aria-label="Redo"><Icon name="redo" /></button>
+          <button className={`t-btn sm${unsaved && file.name ? ' needs' : ''}`} onClick={doSave} title={unsaved || !file.name ? 'Keep it as a file (Ctrl+S)' : 'Saved. Save again (Ctrl+S)'}><Icon name="download" size={15} /> Save</button>
           <div className="t-file">
             <button className={`t-btn sm${menu ? ' on' : ''}`} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}>File ▾</button>
             {menu && (
               <div className="t-menu" role="menu">
                 {fileItems.map((it, n) => (it ? (
-                  <button key={it[0]} role="menuitem" className="t-menu-item" onClick={() => { setMenu(false); it[2](); }}><span>{it[0]}</span><kbd>{it[1]}</kbd></button>
+                  <button key={it[0]} role="menuitem" className="t-menu-item" disabled={!!it[3]} onClick={() => { setMenu(false); it[2](); }}><span>{it[0]}</span><kbd>{it[1]}</kbd></button>
                 ) : <hr key={n} />))}
                 <hr />
                 <Link to="/" className="t-menu-item">Home</Link>
@@ -217,16 +243,13 @@ export default function ToolApp() {
           {/* A new or imported production remounts the screen so nothing from the old one lingers. */}
           <View key={gen} />
         </main>
-        <div className="t-steps">
-          {prevScreen ? <button className="t-btn" onClick={() => go(prevScreen.id)}>← {stepNo - 1}. {prevScreen.label}</button> : <span />}
-          <span className="t-steps-now">Step {stepNo} of {SCREENS.length} · {PHASES.find((ph) => ph.id === screen.phase).label}</span>
-          {nextScreen ? <button className="t-btn primary" onClick={() => go(nextScreen.id)}>Next: {stepNo + 1}. {nextScreen.label} →</button> : <span />}
-        </div>
         <footer className="t-foot">Kept in this browser as you work. Use Save to keep it as a file on this computer. Nothing is sent anywhere.</footer>
         <nav className="t-tabbar" aria-label="Screens">
           {SCREENS.map((s, n) => (
-            <button key={s.id} className={`${s.id === screenId ? 'on' : ''}${n > 0 && SCREENS[n - 1].phase !== s.phase ? ' new-phase' : ''}`} onClick={() => go(s.id)}
+            <button key={s.id} className={`${s.id === screenId ? 'on' : ''}${n > 0 && SCREENS[n - 1].phase !== s.phase ? ' new-phase' : ''}`}
+              data-phase={n === 0 || SCREENS[n - 1].phase !== s.phase ? PHASES.find((ph) => ph.id === s.phase).label : undefined} onClick={() => go(s.id)}
               aria-current={s.id === screenId ? 'page' : undefined} title={`${PHASES.find((ph) => ph.id === s.phase).label}: ${s.label}`}>
+              {s.id === screenId && <i className="t-tab-pill" aria-hidden="true" />}
               <Icon name={s.icon} size={20} /> <span>{s.label}</span>
             </button>
           ))}
@@ -234,7 +257,9 @@ export default function ToolApp() {
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={onImport} />
       <input ref={scriptRef} type="file" accept={SCRIPT_FILE_TYPES} hidden onChange={onScriptFile} />
-      {note && <div className="t-toast" role="status">{note}</div>}
+      {undoable ? (
+        <div className="t-toast" role="status">{undoable.label}<button onClick={doUndo}>Undo</button></div>
+      ) : note && <div className="t-toast" role="status">{note}</div>}
       {editInfo && <ProductionDialog onClose={() => setEditInfo(false)} />}
       {ask && <ConfirmModal title={ask.title} message={ask.message} yes={ask.yes} onYes={ask.run} onClose={() => setAsk(null)} />}
     </div>

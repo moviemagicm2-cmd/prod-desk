@@ -1,4 +1,5 @@
 // Automatic breakdown and suggested shots. Plain rules read the scene text; nothing is sent anywhere.
+import { ALL_PRONOUNS } from './language-rules.js';
 import { countWords, findWord, hasWord, LIST_CATS, sentences, VERBS, WORD_LISTS, wordIndex } from './dictionaries.js';
 
 const uid = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
@@ -11,7 +12,7 @@ export function wordLists(production) {
   return out;
 }
 
-const PLACE_NOT_VEHICLE = /\b(STAND|STOP|STATION|DEPOT|GARAGE|SHED|PARKING)\b|ನಿಲ್ದಾಣ|ಸ್ಟ್ಯಾಂಡ್|ಗ್ಯಾರೇಜ್/i;
+const PLACE_NOT_VEHICLE = /\b(STAND|STOP|STATION|DEPOT|GARAGE|SHED|PARKING)\b|ನಿಲ್ದಾಣ|ಸ್ಟ್ಯಾಂಡ್|ಗ್ಯಾರೇಜ್|स्टैंड|अड्डा|स्टेशन|गैराज|थांबा|स्थानक|স্ট্যান্ড|স্টেশন|স্টপ|ষ্টেচন|સ્ટેન્ડ|સ્ટેશન|ਸਟੈਂਡ|ਅੱਡਾ|ਸਟੇਸ਼ਨ|ଷ୍ଟାଣ୍ଡ|ଷ୍ଟେସନ|اسٹاپ|اڈا|اڈہ|اسٹیشن|நிலையம்|ஸ்டாண்ட்|நிறுத்தம்|ஸ்டேஷன்|స్టాండ్|స్టేషన్|నిలయం|స్టాప్|സ്റ്റാൻഡ്|സ്റ്റേഷൻ|സ്റ്റോപ്പ്/i;
 const CAPS_SKIP = ['INT', 'EXT', 'POV', 'CU', 'OTS', 'TV', 'ID', 'CCTV', 'SMS', 'OK', 'DAY', 'NIGHT', 'CUT', 'FADE', 'THE', 'AND'];
 
 // What the lists find in one scene: [{ cat, text }]. Dialogue is not searched, only action and the heading.
@@ -142,7 +143,7 @@ export function suggestShots(scene, { lists, people = [], coverage = 2, firstTim
     lastSpeaker = null;
     const sent = b.text;
     let who = names.filter((n) => hasWord(sent, n));
-    if (!who.length && lastActor && (/^(he|she|they)\b/i.test(sent) || /^(ಅವನು|ಅವಳು|ಅವರು|ಇವನು|ಇವಳು)(?=\s|$)/u.test(sent))) who = [lastActor];
+    if (!who.length && lastActor && (/^(he|she|they)\b/i.test(sent) || /^(ಅವನು|ಅವಳು|ಅವರು|ಇವನು|ಇವಳು)(?=\s|$)/u.test(sent) || ALL_PRONOUNS.includes(sent.split(/\s/)[0]))) who = [lastActor];
     if (who.length) {
       who.sort((a, c) => wordIndex(sent, a) - wordIndex(sent, c)); // the first person named is usually the one acting
       lastActor = who[0];

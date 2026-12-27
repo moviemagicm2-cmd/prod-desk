@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { autoItems, hiddenKey, wordLists } from './analyze.js';
 import { CATEGORIES, CATEGORY_BY_ID } from './categories.js';
 import { LIST_CATS, WORD_LISTS } from './dictionaries.js';
+import { overRtl } from './languages.js';
 import { formatEighths } from './script.js';
-import { sceneSynopsis, uid, useProduction, useScript } from './store.jsx';
+import { sceneSynopsis, stripClass, uid, useProduction, useScript } from './store.jsx';
 import { ScriptElement } from './ScriptScreen.jsx';
-import { Icon, Modal, ScreenHead } from './ui.jsx';
+import { Icon, Modal, PdfButton, ScreenHead } from './ui.jsx';
 
 // Everything the script itself tells us about one scene: the people in it and what the word lists find.
 // Items taken off by hand (hiddenAuto) are left out.
@@ -48,7 +49,7 @@ function highlight(text, tags) {
   let pos = 0;
   for (const r of ranges) {
     if (r.start > pos) out.push(text.slice(pos, r.start));
-    out.push(<mark key={r.start} className="tagged" style={{ background: CATEGORY_BY_ID[r.cat].color }}>{text.slice(r.start, r.end)}</mark>);
+    out.push(<mark key={r.start} className="tagged" title={CATEGORY_BY_ID[r.cat].label} style={{ background: CATEGORY_BY_ID[r.cat].color }}>{text.slice(r.start, r.end)}</mark>);
     pos = r.end;
   }
   if (pos < text.length) out.push(text.slice(pos));
@@ -59,9 +60,9 @@ function BreakdownText({ scene, tags, containerRef }) {
   return (
     <div className="bd-text paper-mini" ref={containerRef}>
       {scene.elements.map((el, i) => (
-        <ScriptElement key={i} el={el} number={scene.number}>
+        <ScriptElement key={i} el={el} number={scene.number} over={overRtl(scene.elements, i)}>
           {el.type === 'character'
-            ? <mark className="tagged" style={{ background: CATEGORY_BY_ID.cast.color }}>{el.text}</mark>
+            ? <mark className="tagged" title="Cast" style={{ background: CATEGORY_BY_ID.cast.color }}>{el.text}</mark>
             : highlight(el.text, tags)}
         </ScriptElement>
       ))}
@@ -106,9 +107,10 @@ function Sheet({ scene, production, update, interactive, lists, names }) {
     return () => document.removeEventListener('selectionchange', on);
   }, [interactive]);
 
+  const phraseRef = useRef(null);
   const addTag = (cat) => {
     const text = phrase.trim();
-    if (!text) return;
+    if (!text) { phraseRef.current?.focus(); return; } // no words yet: show where they go
     update((p) => {
       if (!p.tags.some((t) => t.scene === scene.number && t.cat === cat && t.text.toLowerCase() === text.toLowerCase())) {
         p.tags.push({ id: uid('t'), scene: scene.number, cat, text });
@@ -128,6 +130,9 @@ function Sheet({ scene, production, update, interactive, lists, names }) {
     const found = auto.shown.filter((it) => it.cat === cat.id && !typed.has(it.text.toLowerCase())).map((it) => ({ id: `auto-${cat.id}-${it.text}`, text: it.text, auto: true }));
     return { cat, items: [...found, ...manual] };
   });
+  // on screen only the categories with something in them get a box; the printed sheet shows every one
+  const filled = interactive ? boxes.filter((b) => b.items.length) : boxes;
+  const bare = interactive ? boxes.filter((b) => !b.items.length) : [];
   const marks = [...tags, ...auto.shown.filter((it) => it.cat !== 'cast')];
 
   return (
@@ -153,11 +158,12 @@ function Sheet({ scene, production, update, interactive, lists, names }) {
       {interactive && (
         <div className="bd-tagbar">
           <div className="bd-tagbar-in">
-            <input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Select words in the scene, or type a phrase, then pick a category" aria-label="Phrase to tag" />
+            <input ref={phraseRef} value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Words from the scene" aria-label="Words to add" />
           </div>
+          <p className="bd-how" role="status">{phrase.trim() ? <>Now pick where <b>{phrase.trim()}</b> belongs:</> : 'Select words in the scene below, or type them above. Then pick where they belong:'}</p>
           <div className="bd-cat-buttons">
             {CATEGORIES.map((c) => (
-              <button key={c.id} style={{ '--cat': c.color }} disabled={!phrase.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag(c.id)}>
+              <button key={c.id} className={phrase.trim() ? 'ready' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag(c.id)}>
                 <i style={{ background: c.color }} />{c.label}
               </button>
             ))}
@@ -168,7 +174,8 @@ function Sheet({ scene, production, update, interactive, lists, names }) {
       <div className="bd-body">
         <BreakdownText scene={scene} tags={marks} containerRef={containerRef} />
         <div className="bd-cats">
-          {boxes.map(({ cat, items }) => <CategoryBox key={cat.id} cat={cat} items={items} onRemove={interactive ? removeTag : null} onHide={hideAuto} />)}
+          {filled.map(({ cat, items }) => <CategoryBox key={cat.id} cat={cat} items={items} onRemove={interactive ? removeTag : null} onHide={hideAuto} />)}
+          {bare.length > 0 && <p className="bd-bare">{filled.length ? 'Nothing yet for' : 'Nothing tagged yet:'} {bare.map(({ cat }) => cat.label).join(', ')}.</p>}
           {interactive && auto.hiddenCount > 0 && (
             <button className="bd-restore" onClick={showHidden}>{auto.hiddenCount} automatic {auto.hiddenCount === 1 ? 'find' : 'finds'} removed here. Bring back</button>
           )}
@@ -198,7 +205,7 @@ function WordListsDialog({ onClose }) {
   };
   return (
     <Modal title="Word lists" onClose={onClose} wide>
-      <p className="t-hint">These lists decide what the breakdown finds on its own. One word or phrase per line; Kannada words work too. They are saved with this production.</p>
+      <p className="t-hint">These lists decide what the breakdown finds on its own. One word or phrase per line; words in Kannada, Hindi, Tamil or any Indian language work too. They are saved with this production.</p>
       <div className="wl-grid">
         {LIST_CATS.map((c) => (
           <label key={c}><span><i style={{ background: CATEGORY_BY_ID[c].color }} />{CATEGORY_BY_ID[c].label}</span>
@@ -249,7 +256,7 @@ export default function BreakdownScreen() {
       <div className="t-screen">
         <ScreenHead title="All breakdown sheets" sub="One sheet per scene, one per printed page.">
           <button className="t-btn" onClick={() => setAll(false)}>Back</button>
-          <button className="t-btn primary" onClick={() => window.print()}><Icon name="print" size={16} /> Print</button>
+          <PdfButton name="Breakdown" primary />
         </ScreenHead>
         <div className="bd-all">
           {script.scenes.map((s) => <Sheet key={s.number} scene={s} production={production} update={update} interactive={false} lists={lists} names={names} />)}
@@ -262,13 +269,14 @@ export default function BreakdownScreen() {
     <div className="t-screen">
       <ScreenHead title="Breakdown" sub={`${script.scenes.length} scenes · ${formatEighths(script.totalEighths)} pages · filled in from the script, correct anything by hand`}>
         <button className="t-btn" onClick={() => setEditLists(true)}>Word lists</button>
-        <button className="t-btn" onClick={() => setAll(true)}><Icon name="print" size={16} /> All sheets / print</button>
+        <button className="t-btn" onClick={() => setAll(true)}><Icon name="print" size={16} /> All sheets / PDF</button>
       </ScreenHead>
       {editLists && <WordListsDialog onClose={() => setEditLists(false)} />}
       <div className="bd-layout">
         <aside className="bd-list" aria-label="Scenes">
           {script.scenes.map((s) => (
-            <button key={s.number} className={`bd-item${s.number === scene.number ? ' on' : ''}`} onClick={() => setSel(s.number)}>
+            <button key={s.number} className={`bd-item${s.number === scene.number ? ' on' : ''}`} onClick={() => setSel(s.number)} aria-current={s.number === scene.number ? 'true' : undefined}>
+              <i className={`strip-dot ${stripClass(s)}`} />
               <b>{s.number}</b>
               <span><em>{s.ie} {s.set || s.heading}</em><small>{s.dn === 'N' ? 'Night' : 'Day'} · {formatEighths(s.eighths)} pp{counts[s.number] ? ` · ${counts[s.number]} items` : ''}</small></span>
             </button>

@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react';
 import { formatEighths, localToday } from './script.js';
-import { groupDays, sceneCastIds, sceneSynopsis, uid, useProduction, useScript, formatDate } from './store.jsx';
-import { Icon, ScreenHead } from './ui.jsx';
+import { groupDays, sceneCastIds, sceneSynopsis, stripClass, uid, useProduction, useScript, formatDate } from './store.jsx';
+import { Icon, PdfButton, PrintSheet, ScreenHead } from './ui.jsx';
 
 function addDays(iso, n) {
   const d = new Date(`${iso || localToday()}T12:00:00`);
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-
-const stripClass = (s) => `${s.ie === 'EXT' ? 'ext' : 'int'}-${s.dn === 'N' ? 'n' : 'd'}`;
 
 export default function ScheduleScreen() {
   const { production, update } = useProduction();
@@ -27,6 +25,7 @@ export default function ScheduleScreen() {
   }, [days]);
   const placed = new Set(production.strips.filter((s) => s.type === 'scene').map((s) => s.scene));
   const unplaced = script.scenes.filter((s) => !placed.has(s.number));
+  const castNames = (ids) => ids.map((id) => production.cast.find((c) => c.id === id)?.character || id).join(', ');
   const castOptions = production.cast.map((c) => ({ id: c.id, label: `${c.id} ${c.character}` }));
 
   const visibleUnplaced = unplaced.filter((s) => {
@@ -64,7 +63,7 @@ export default function ScheduleScreen() {
   });
 
   const patch = (id, fields) => update((p) => { Object.assign(p.strips.find((s) => s.id === id), fields); });
-  const remove = (id) => update((p) => { p.strips = p.strips.filter((s) => s.id !== id); });
+  const remove = (id) => update((p) => { p.strips = p.strips.filter((s) => s.id !== id); }, 'Taken off the board');
 
   const addDay = () => update((p) => {
     const lastDay = [...p.strips].reverse().find((s) => s.type === 'day');
@@ -93,10 +92,19 @@ export default function ScheduleScreen() {
   const missingCount = production.strips.filter((s) => s.type === 'scene' && !byNumber.has(s.scene)).length;
   const removeMissing = () => update((p) => { p.strips = p.strips.filter((s) => s.type !== 'scene' || byNumber.has(s.scene)); });
 
+  const printScene = (s, key) => (
+    <tr key={key}>
+      <td className="pr-no"><i className={stripClass(s)} />{s.number}</td><td>{s.ie}</td><td>{s.dn === 'N' ? 'Night' : 'Day'}</td>
+      <td className="pr-set">{s.set || s.heading}</td><td className="pr-syn">{sceneSynopsis(production, s)}</td>
+      <td>{formatEighths(s.eighths)}</td><td>{castNames(sceneCastIds(production, s))}</td>
+    </tr>
+  );
+
   return (
     <div className="t-screen">
       <ScreenHead title="Schedule" sub={`${days.length} shooting days · ${formatEighths(totalPlaced)} of ${formatEighths(script.totalEighths)} pages scheduled`}>
         {missingCount > 0 && <button className="t-btn" onClick={removeMissing}>Remove {missingCount} missing {missingCount === 1 ? 'scene' : 'scenes'}</button>}
+        <PdfButton name="Schedule" disabled={production.strips.length === 0} />
         <button className="t-btn" onClick={addBanner}>Add banner</button>
         <button className="t-btn primary" onClick={addDay}><Icon name="plus" size={16} /> Day break</button>
       </ScreenHead>
@@ -107,6 +115,9 @@ export default function ScheduleScreen() {
             <li><i className="int-d" />INT day</li><li><i className="ext-d" />EXT day</li><li><i className="int-n" />INT night</li><li><i className="ext-n" />EXT night</li>
           </ul>
           {production.strips.length === 0 && <div className="t-card t-empty-card"><p>The board is empty. Add a day break, then place scenes from the table.</p></div>}
+          {production.strips.some((s) => s.type === 'scene') && (
+            <div className="sb-cols" aria-hidden="true"><span /><span>Scene</span><span>I/E</span><span>D/N</span><span>Set</span><span>What happens</span><span>Pages</span><span>Cast</span><span className="sb-cols-end" /></div>
+          )}
           {production.strips.map((strip, i) => {
             const over = overId === strip.id ? ' over' : '';
             const controls = (
@@ -152,7 +163,7 @@ export default function ScheduleScreen() {
                 <span className="sb-set">{s.set || s.heading}</span>
                 <span className="sb-syn">{sceneSynopsis(production, s)}</span>
                 <span className="sb-pg">{formatEighths(s.eighths)}</span>
-                <span className="sb-cast">{sceneCastIds(production, s).join(', ')}</span>
+                <span className="sb-cast" title={castNames(sceneCastIds(production, s))}>{sceneCastIds(production, s).join(', ')}</span>
                 {controls}
               </div>
             );
@@ -192,6 +203,31 @@ export default function ScheduleScreen() {
           {visibleUnplaced.length > 1 && <button className="t-btn" onClick={() => placeScenes(visibleUnplaced.map((s) => s.number))}>Place all shown</button>}
         </aside>
       </div>
+
+      <PrintSheet title="SCHEDULE" facts={`${days.length} shooting ${days.length === 1 ? 'day' : 'days'} · ${formatEighths(totalPlaced)} of ${formatEighths(script.totalEighths)} pages`}>
+        <table>
+          <thead><tr><th>Scene</th><th>I/E</th><th>D/N</th><th>Set</th><th>What happens</th><th>Pages</th><th>Cast</th></tr></thead>
+          <tbody>
+            {production.strips.map((strip) => {
+              if (strip.type === 'day') {
+                const d = dayOf.get(strip.id);
+                return (
+                  <tr key={strip.id} className="pr-day"><td colSpan={7}>
+                    <b>Day {d.number}</b> {formatDate(strip.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                    <span>{d.scenes.length} {d.scenes.length === 1 ? 'scene' : 'scenes'} · {formatEighths(d.eighths)} pages</span>
+                    {strip.note && <p>{strip.note}</p>}
+                  </td></tr>
+                );
+              }
+              if (strip.type === 'banner') return <tr key={strip.id} className="pr-banner"><td colSpan={7}>{strip.text}</td></tr>;
+              const s = byNumber.get(strip.scene);
+              return s ? printScene(s, strip.id) : <tr key={strip.id}><td colSpan={7}>Scene {strip.scene} is not in the current script</td></tr>;
+            })}
+            {unplaced.length > 0 && <tr className="pr-day"><td colSpan={7}><b>Not placed yet</b><span>{unplaced.length} {unplaced.length === 1 ? 'scene' : 'scenes'}</span></td></tr>}
+            {unplaced.map((s) => printScene(s, `u${s.number}`))}
+          </tbody>
+        </table>
+      </PrintSheet>
     </div>
   );
 }

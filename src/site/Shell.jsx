@@ -50,10 +50,10 @@ export function Link({ to, children, onClick, ...rest }) {
 export function LogoMark() {
   return (
     <svg className="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#3b7cff" />
+      <rect width="64" height="64" rx="16" fill="#205e7b" />
       <path d="M19 12h19l9 9v27a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#ffffff" />
-      <path d="M38 12v6a3 3 0 0 0 3 3h6z" fill="#b9d0ff" />
-      <path d="M22 27h20M27 35h10M22 43h20" stroke="#3b7cff" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M38 12v6a3 3 0 0 0 3 3h6z" fill="#b2cadd" />
+      <path d="M22 27h20M27 35h10M22 43h20" stroke="#205e7b" strokeWidth="3.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -67,8 +67,10 @@ export function Logo({ to = '/' }) {
   );
 }
 
+// The white look comes first. (The name changed with this look, so a choice made for the old one does not carry over.)
+const THEME_KEY = 'prod-desk.look';
 function readTheme() {
-  try { return localStorage.getItem('prod-desk.theme') || 'dark'; } catch { return 'dark'; }
+  try { return localStorage.getItem(THEME_KEY) || 'light'; } catch { return 'light'; }
 }
 document.documentElement.setAttribute('data-theme', readTheme());
 
@@ -81,7 +83,7 @@ export function useTheme() {
   }, []);
   const toggle = () => {
     const next = readTheme() === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('prod-desk.theme', next); } catch { /* private mode */ }
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
     document.documentElement.setAttribute('data-theme', next);
     window.dispatchEvent(new Event('prod-desk:theme'));
   };

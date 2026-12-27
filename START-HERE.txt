@@ -4,7 +4,7 @@ PROD DESK - project folder
 What this is
 ------------
 The full source of Prod Desk, a film production desk that works offline:
-script (Kannada and English), shot list, breakdown, casting, crew, locations,
+script (English and 22 Indian languages), shot list, breakdown, casting, crew, locations,
 gear, schedule and call sheets.
 
 This folder holds only the program. It does not hold any script or production.

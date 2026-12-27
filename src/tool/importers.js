@@ -2,8 +2,11 @@
 // Everything runs in the browser; the file never leaves the computer.
 import { openZip } from './zip.js';
 
-const SLUG = /^(INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s/]/i;
-const HEADING = /^(\d{1,3}[A-Za-z]?[.)]?\s+)?(INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s/]|^(scene|sc\.?|ದೃಶ್ಯ)\s*[-#:.]?\s*\d/i;
+import { NATIVE_IE_ALT, NATIVE_SCENE_ALT } from './languages.js';
+
+// Headings in English, Kannada and the other Indian languages (अंदर. / உள்ளே: / దృశ్యం 3 ...)
+const SLUG = new RegExp(String.raw`^(?:(?:INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s/]|(?:${NATIVE_IE_ALT})\s*[.।:])`, 'iu');
+const HEADING = new RegExp(String.raw`^(\d{1,3}[A-Za-z]?[.)]?\s+)?(?:(?:INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s/]|(?:${NATIVE_IE_ALT})\s*[.।:])|^(scene|sc\.?|ದೃಶ್ಯ|${NATIVE_SCENE_ALT})\s*[-#:.।]?\s*\d`, 'iu');
 
 // Centred lines at the very top of a document are its title page: hand them over as title lines, not as script.
 // `corner` = what sat in the bottom corners of the title page: { contact: [lines], date }.
@@ -75,7 +78,9 @@ export async function docxToText(buffer) {
   let m;
   while ((m = re.exec(doc))) {
     // a paragraph set far in from the left, or styled "Character", is a character name
-    const ind = /<w:ind\b[^>]*?w:(?:left|start)="(\d+)"/.exec(m[0]);
+    // (measured from the right for a name set on the right, above an Urdu, Kashmiri or Sindhi speech)
+    const onRight = /<w:jc\b[^>]*?w:val="(?:right|end)"/.test(m[0]) && !/<w:bidi\b/.test(m[0]);
+    const ind = (onRight ? /<w:ind\b[^>]*?w:(?:right|end)="(\d+)"/ : /<w:ind\b[^>]*?w:(?:left|start)="(\d+)"/).exec(m[0]);
     const style = /<w:pStyle\b[^>]*?w:val="([^"]+)"/.exec(m[0]);
     const cueByLayout = (ind && Number(ind[1]) >= 2800) || (style && /character|cue/i.test(style[1]));
     const center = /<w:jc\b[^>]*?w:val="center"/.test(m[0]);
@@ -122,8 +127,10 @@ export function htmlToText(html) {
     if (m[1].toLowerCase() === 'div' && /<(p|h[1-6])\b/i.test(m[3])) { re.lastIndex = m.index + m[0].indexOf('>') + 1; continue; } // look inside wrappers
     found = true;
     const center = /text-align\s*:\s*center/i.test(m[2]) || /align\s*=\s*"?center/i.test(m[2]);
-    const left = leftInches(m[2]);
-    const cue = left >= 2 && !center && !/text-align\s*:\s*right/i.test(m[2]);
+    // a right-to-left line, or a name set on the right above one, is set in from the right
+    const rtl = /\bdir\s*=\s*["']?rtl/i.test(m[2]) || /text-align\s*:\s*right/i.test(m[2]);
+    const left = rtl ? rightInches(m[2]) : leftInches(m[2]);
+    const cue = left >= 2 && !center;
     const glue = left >= 0.6 && left < 2;
     const text = xml(m[3].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' '));
     const lines = text.split('\n');
@@ -140,15 +147,17 @@ export function htmlToText(html) {
   return title + parasToScript(rest);
 }
 
-// The left margin of an HTML paragraph in inches (from "margin: top right bottom left" or "margin-left").
-function leftInches(attrs) {
+// The left or right margin of an HTML paragraph in inches (from "margin: top right bottom left" or "margin-left").
+const leftInches = (attrs) => sideInches(attrs, 'left');
+const rightInches = (attrs) => sideInches(attrs, 'right');
+function sideInches(attrs, side) {
   const toIn = (v) => { const k = /^(-?[\d.]+)(in|pt|cm|mm|px)?$/i.exec(v || ''); if (!k) return 0; const n = parseFloat(k[1]); const u = (k[2] || 'px').toLowerCase(); return u === 'in' ? n : u === 'pt' ? n / 72 : u === 'cm' ? n / 2.54 : u === 'mm' ? n / 25.4 : n / 96; };
-  const ml = /margin-left\s*:\s*([^;"']+)/i.exec(attrs);
+  const ml = new RegExp(`margin-${side}\\s*:\\s*([^;"']+)`, 'i').exec(attrs);
   if (ml) return toIn(ml[1].trim());
   const mg = /margin\s*:\s*([^;"']+)/i.exec(attrs);
   if (!mg) return 0;
   const v = mg[1].trim().split(/\s+/);
-  return toIn(v.length === 4 ? v[3] : v.length >= 2 ? v[1] : v[0]);
+  return toIn(v.length === 4 && side === 'left' ? v[3] : v.length >= 2 ? v[1] : v[0]);
 }
 
 // ---- OpenDocument .odt ----

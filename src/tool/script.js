@@ -1,7 +1,11 @@
 // Screenplay parsing: Fountain / plain text / Final Draft (.fdx) -> scenes, pages in eighths, characters.
 import { countWords, findTime, guessIntExt, hasWord, sentences } from './dictionaries.js';
+import { SPEECH } from './language-rules.js';
+import { NATIVE_IE_ALT, NATIVE_SCENE_ALT, headingWords, nativeIE, scriptOf } from './languages.js';
 
-const SLUG = /^(INT\.?\/EXT\.?|EXT\.?\/INT\.?|INT\/EXT|I\/E|INT|EXT|EST|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s]\s*(.*)$/i;
+// English and Kannada heading words need a space or full stop after them; the other Indian languages need
+// a full stop, danda or colon ("अंदर. घर - रात"), so a sentence that starts with "बाहर" is not taken for a heading.
+const SLUG = new RegExp(String.raw`^(?:(INT\.?\/EXT\.?|EXT\.?\/INT\.?|INT\/EXT|I\/E|INT|EXT|EST|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s]|(${NATIVE_IE_ALT})\s*[.।:])\s*(.*)$`, 'iu');
 const NIGHT_WORDS = /\b(NIGHT|EVENING|DUSK|MIDNIGHT|SUNSET)\b/i;
 const TIME_WORDS = /\b(DAY|NIGHT|DAWN|DUSK|MORNING|AFTERNOON|EVENING|SUNSET|SUNRISE|MIDNIGHT|LATER|CONTINUOUS|MOMENTS LATER|SAME)\b/i;
 
@@ -14,7 +18,7 @@ export const REVISION_COLORS = [
 ];
 
 // "Scene 4", "SC 12A", "Scene 3: INT. KITCHEN - NIGHT", "ದೃಶ್ಯ 2" also start a scene.
-const SCENE_SLUG = /^(?:SCENE|SC\.?|ದೃಶ್ಯ)\s*[#:.\-–—]?\s*(\d+[A-Za-z]?)(?![A-Za-z0-9])\s*[:.\-–—]*\s*(.*)$/i;
+const SCENE_SLUG = new RegExp(String.raw`^(?:SCENE|SC\.?|ದೃಶ್ಯ|${NATIVE_SCENE_ALT})\s*[#:.\-–—।]?\s*(\d+[A-Za-z]?)(?![A-Za-z0-9])\s*[:.\-–—।]*\s*(.*)$`, 'iu');
 export const TITLE_KEYS = ['title', 'credit', 'author', 'authors', 'source', 'draft date', 'date', 'contact', 'copyright', 'notes', 'revision'];
 
 // Today's date on this computer (not UTC), as YYYY-MM-DD.
@@ -24,7 +28,7 @@ export function localToday() {
 }
 
 const isForcedSlug = (t) => t.startsWith('.') && !t.startsWith('..') && t.length > 1;
-const NUM_SLUG = /^(\d{1,3}[A-Za-z]?)[.)]?\s+((?:INT\.?\/EXT|EXT\.?\/INT|INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s].*?)(?:\s+\1)?$/i;
+const NUM_SLUG = new RegExp(String.raw`^(\d{1,3}[A-Za-z]?)[.)]?\s+((?:(?:INT\.?\/EXT|EXT\.?\/INT|INT|EXT|EST|I\/E|ಒಳಾಂಗಣ|ಹೊರಾಂಗಣ)[.\s]|(?:${NATIVE_IE_ALT})\s*[.।:]).*?)(?:\s+\1)?$`, 'iu');
 
 export function isSlugline(line) {
   const t = line.trim();
@@ -128,6 +132,7 @@ function splitProse(text, talk) {
     let afterStart = q.end;
     let speaker = null;
     let verb = null;
+    let paren = '';
     const mb = SAY_BEFORE.exec(before);
     if (mb) { speaker = mb[1]; verb = mb[2]; before = before.slice(0, mb.index); }
     else {
@@ -146,6 +151,22 @@ function splitProse(text, talk) {
         else if (ka) { speaker = ka[1]; afterStart = q.end + ka[0].length; }
         else if (kv) { speaker = kv[2]; afterStart = q.end + kv[0].length; }
         if (speaker && KN_PRONOUNS.includes(speaker)) speaker = talk.other();
+        // the same patterns in Hindi, Tamil, Telugu, Malayalam, Bengali, Marathi, Gujarati, Punjabi and Odia
+        for (const L of speaker ? [] : SPEECH) {
+          const b = L.before.exec(before);
+          const a = b ? null : L.after.exec(after);
+          const v = b || a ? null : L.verbFirst.exec(after);
+          const hit = b || a || v;
+          if (!hit) continue;
+          const said = v ? hit[1] : hit[2];
+          speaker = v ? hit[2] : hit[1];
+          if (b) before = before.slice(0, b.index);
+          else afterStart = q.end + hit[0].length;
+          if (L.rule.ending && speaker.replace(L.rule.ending, '').length >= 2) speaker = speaker.replace(L.rule.ending, ''); // રાહુલે -> રાહુલ
+          if (L.rule.pronouns.includes(speaker)) speaker = talk.other();
+          paren = L.rule.shout.includes(said) ? '(shouting)' : L.rule.whisper.includes(said) ? '(whispering)' : '';
+          break;
+        }
       }
     }
     if (speaker && PRONOUNS.includes(speaker.toLowerCase())) speaker = talk.other();
@@ -154,7 +175,7 @@ function splitProse(text, talk) {
     if (!speaker) continue; // nobody to give it to: it stays in the action
     found = true;
     pushAction(before);
-    last = { type: 'speech', name: speaker.toUpperCase(), paren: SAY_PAREN[verb] ? `(${SAY_PAREN[verb]})` : '', lines: [q.q] };
+    last = { type: 'speech', name: speaker.toUpperCase(), paren: SAY_PAREN[verb] ? `(${SAY_PAREN[verb]})` : paren, lines: [q.q] };
     segs.push(last);
     talk.note(last.name);
     cursor = afterStart;
@@ -177,21 +198,30 @@ function slugFromWords(rest) {
   return { ie: guessIntExt(rest), set, tod, todAsWritten: t ? t.key : '', dn: NIGHT_WORDS.test(tod) ? 'N' : 'D', free: true };
 }
 
+// The inside / outside word for a heading written in an Indian language: ಒಳಾಂಗಣ for Kannada, अंदर for Hindi ...
+function nativeHeadingWord(info) {
+  const w = headingWords(scriptOf(info.set));
+  if (!w) return info.ie === 'EXT' ? 'ಹೊರಾಂಗಣ' : 'ಒಳಾಂಗಣ';
+  return info.ie === 'EXT' ? w.ext : w.int;
+}
+
 export function parseSlugline(heading) {
   const m = SLUG.exec(heading.trim());
   let ie = 'INT';
   let rest = heading.trim();
   if (!m && !/^(SCENE \w+|OPENING)$/i.test(rest)) return slugFromWords(rest);
   if (m) {
-    const k = m[1].toUpperCase().replace(/\./g, '');
-    ie = k === 'EXT' || k === 'EST' || k === 'ಹೊರಾಂಗಣ' ? 'EXT' : k === 'INT' || k === 'ಒಳಾಂಗಣ' ? 'INT' : 'INT/EXT';
-    rest = m[2];
+    if (m[1]) {
+      const k = m[1].toUpperCase().replace(/\./g, '');
+      ie = k === 'EXT' || k === 'EST' || k === 'ಹೊರಾಂಗಣ' ? 'EXT' : k === 'INT' || k === 'ಒಳಾಂಗಣ' ? 'INT' : 'INT/EXT';
+    } else ie = nativeIE(m[2]) || 'INT';
+    rest = m[3];
   }
   const parts = rest.split(/\s+-\s+|\s+–\s+|\s+—\s+/).map((s) => s.trim()).filter(Boolean);
   let tod = '';
   let set = rest;
   const lastPart = parts[parts.length - 1] || '';
-  const knTime = /[A-Za-z]/.test(lastPart) ? null : findTime(lastPart); // ರಾತ್ರಿ, ಬೆಳಿಗ್ಗೆ ...
+  const knTime = /[A-Za-z]/.test(lastPart) ? null : findTime(lastPart); // ರಾತ್ರಿ, रात, இரவு ...
   let todAsWritten = '';
   if (parts.length > 1 && knTime) {
     tod = knTime.value;
@@ -424,7 +454,7 @@ export function parseScript(text) {
     if (info.free && info.set) {
       el.text = /[A-Za-z]/.test(info.set)
         ? `${info.ie}. ${info.set}${info.tod ? ` - ${info.tod}` : ''}`
-        : `${info.ie === 'EXT' ? 'ಹೊರಾಂಗಣ' : 'ಒಳಾಂಗಣ'}. ${info.set}${info.todAsWritten ? ` - ${info.todAsWritten}` : ''}`; // a Kannada heading stays in Kannada
+        : `${nativeHeadingWord(info)}. ${info.set}${info.todAsWritten ? ` - ${info.todAsWritten}` : ''}`; // a heading in an Indian language stays in that language
     }
     cur = { number: uniqueNumber(el.number || String(counter)), heading: el.text, ...info, elements: [el], characters: [] };
     scenes.push(cur);

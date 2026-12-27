@@ -7,6 +7,7 @@ const DB_NAME = 'prod-desk';
 const STORE = 'productions';
 const KEY = 'current';
 const LS_KEY = 'prod-desk.production';
+const MAX_STEPS = 60; // how far back Undo goes
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -82,13 +83,18 @@ export const useProduction = () => useContext(Ctx);
 export function ProductionProvider({ children }) {
   const [production, setProduction] = useState(null);
   const timer = useRef(null);
+  const latest = useRef(null);
+  const [undoable, setUndoable] = useState(null); // { label }: the last delete, until the next change
 
   useEffect(() => {
     let alive = true;
     loadSaved().then((saved) => {
       if (!alive) return;
-      try { setProduction(saved ? validateProduction(saved) : makeSampleProduction()); }
-      catch { setProduction(makeSampleProduction()); }
+      let first;
+      try { first = saved ? validateProduction(saved) : makeSampleProduction(); }
+      catch { first = makeSampleProduction(); }
+      latest.current = first;
+      setProduction(first);
     });
     return () => { alive = false; };
   }, []);
@@ -100,17 +106,61 @@ export function ProductionProvider({ children }) {
     return () => clearTimeout(timer.current);
   }, [production]);
 
-  const update = useCallback((fn) => {
-    setProduction((prev) => {
-      const draft = structuredClone(prev);
-      fn(draft);
-      return draft;
-    });
+  // Every change can be taken back. `past` and `future` hold whole productions; nothing in them is ever changed.
+  const past = useRef([]); // { state, screen }
+  const future = useRef([]);
+  const lastEdit = useRef({ key: null, at: 0 });
+  const [steps, setSteps] = useState({ undo: 0, redo: 0 });
+  const show = useCallback((next) => {
+    latest.current = next;
+    setProduction(next);
+    setSteps({ undo: past.current.length, redo: future.current.length });
   }, []);
 
-  const replace = useCallback((next) => setProduction(validateProduction(next)), []);
+  // `undoLabel` (for deletes) also puts a message with Undo on screen.
+  // `mergeKey`: changes with the same key that follow quickly are one step. Typing in one field does this by itself.
+  const update = useCallback((fn, undoLabel, mergeKey) => {
+    const before = latest.current;
+    const draft = structuredClone(before);
+    fn(draft);
+    if (JSON.stringify(draft) === JSON.stringify(before)) return; // nothing changed: no empty step
+    const ev = window.event;
+    const key = mergeKey || (ev && ev.type === 'input' ? ev.target : null);
+    const now = Date.now();
+    const same = key && key === lastEdit.current.key && now - lastEdit.current.at < 2000;
+    lastEdit.current = { key, at: now };
+    if (!same) past.current = [...past.current, { state: before, screen: window.location.hash }].slice(-MAX_STEPS);
+    future.current = [];
+    setUndoable(undoLabel ? { label: undoLabel } : null);
+    show(draft);
+  }, [show]);
 
-  const value = useMemo(() => ({ production, update, replace }), [production, update, replace]);
+  const replace = useCallback((next) => {
+    const checked = validateProduction(next);
+    past.current = [];
+    future.current = [];
+    lastEdit.current = { key: null, at: 0 };
+    setUndoable(null);
+    show(checked);
+  }, [show]);
+
+  // Take one step from one pile to the other. Gives back the screen the change was made on.
+  const travel = useCallback((from, to) => {
+    window.dispatchEvent(new Event('prod-desk:flush')); // script text still waiting to be saved comes first
+    const step = from.current[from.current.length - 1];
+    if (!step) return null;
+    from.current = from.current.slice(0, -1);
+    to.current = [...to.current, { state: latest.current, screen: step.screen }];
+    lastEdit.current = { key: null, at: 0 };
+    setUndoable(null);
+    show(step.state);
+    return step.screen;
+  }, [show]);
+  const undo = useCallback(() => travel(past, future), [travel]);
+  const redo = useCallback(() => travel(future, past), [travel]);
+  const dropUndo = useCallback(() => setUndoable(null), []);
+
+  const value = useMemo(() => ({ production, update, replace, undoable, undo, redo, steps, dropUndo }), [production, update, replace, undoable, undo, redo, steps, dropUndo]);
   if (!production) return <div className="boot">Opening your production...</div>;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -147,6 +197,9 @@ export function sceneCastIds(production, scene) {
   }
   return [...ids];
 }
+
+// The stripboard colour of a scene (inside/outside, day/night), used wherever a scene is listed.
+export const stripClass = (s) => `${s.ie === 'EXT' ? 'ext' : 'int'}-${s.dn === 'N' ? 'n' : 'd'}`;
 
 // Group the stripboard into shooting days: each "day" strip starts a new day.
 export function groupDays(production, scenes) {
