@@ -29,6 +29,15 @@ Prod Desk is a free film production desk that runs on your own computer. Write t
 
 ---
 
+## Versions
+
+| Version | See the code | Download |
+|---|---|---|
+| **Version 2** (new) | [v2.0.0](https://github.com/moviemagicm2-cmd/prod-desk/tree/v2.0.0) | [ZIP](https://github.com/moviemagicm2-cmd/prod-desk/archive/refs/tags/v2.0.0.zip) |
+| **Version 1** (previous) | [v1.0.0](https://github.com/moviemagicm2-cmd/prod-desk/tree/v1.0.0) | [ZIP](https://github.com/moviemagicm2-cmd/prod-desk/archive/refs/tags/v1.0.0.zip) |
+
+The online version is always the newest one. To use version 1, download its ZIP and run it on your own computer.
+
 ## New in version 2
 
 - Scripts in 22 Indian languages, with Urdu, Kashmiri and Sindhi set from the right
